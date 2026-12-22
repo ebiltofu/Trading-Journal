@@ -1222,12 +1222,12 @@
         </div>
       </div>
 
-      <!-- Optional Google Sheet Sync (WheelDesk-style) -->
+      <!-- Optional Google Sheet & Gmail Live Sync (WheelDesk-style) -->
       <div class="card" id="sync-section">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Google Sheet Live Sync (Optional)</h2>
-            <p class="muted" style="margin:3px 0 0;font-size:12.5px;">Sync trades, journals, playbooks, and notes across your iPad &amp; Desktop using Google Apps Script (see <code>google-apps-script/Code.gs</code> in the repo). Leave blank to stay 100% browser-local.</p>
+            <h2 class="card-title">Google Sheet &amp; Gmail Auto-Sync</h2>
+            <p class="muted" style="margin:3px 0 0;font-size:12.5px;">Sync trades, journals, playbooks, and auto-logged Gmail broker fills across iPad &amp; Desktop via Google Apps Script (<code>google-apps-script/Code.gs</code>). Leave blank to stay 100% browser-local.</p>
           </div>
         </div>
         <div class="form-grid-2">
@@ -1242,6 +1242,7 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;">
           <button type="button" class="btn btn-primary btn-sm" data-action="sync-save-pull">Save &amp; Pull from Sheet</button>
+          <button type="button" class="btn btn-sm" data-action="sync-gmail-now">Sync Gmail Now</button>
           <button type="button" class="btn btn-sm" data-action="sync-push">Push Local to Sheet</button>
           <button type="button" class="btn btn-sm" data-action="sync-disconnect">Disconnect</button>
           <span class="muted" style="font-size:12px;margin-left:auto;">

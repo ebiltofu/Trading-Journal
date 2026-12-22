@@ -562,7 +562,26 @@
       render();
     });
     document.getElementById("btn-screenshot").addEventListener("click", () => window.print());
-    document.getElementById("sheet-sync-pill").addEventListener("click", () => {
+    document.getElementById("sheet-sync-pill").addEventListener("click", async () => {
+      const cfg = window.TJStorage.loadSyncConfig();
+      if (cfg.url && cfg.token && navigator.onLine) {
+        toast("Syncing Gmail & Google Sheet…");
+        try {
+          if (cfg.pendingSync) await window.TJStorage.pushToSheet(state);
+          const res = await window.TJStorage.pullFromSheet(state, { syncGmail: true });
+          state = res.state;
+          const g = res.gmailSummary;
+          if (g && (g.newTrades || g.newFills)) {
+            toast(`Synced ✓ (+${g.newTrades} trade${g.newTrades === 1 ? "" : "s"}, ${g.newFills} fill${g.newFills === 1 ? "" : "s"} from Gmail)`);
+          } else {
+            toast("Sheet & Gmail up to date ✓");
+          }
+          render();
+        } catch (err) {
+          toast("Sync error: " + err.message);
+        }
+        return;
+      }
       location.hash = "#config";
       setTimeout(() => {
         const el = document.getElementById("sync-section");
@@ -883,7 +902,10 @@
       const delTrade = e.target.closest("[data-delete-trade]");
       if (delTrade) {
         if (!confirm("Delete this trade permanently?")) return;
-        state.trades = state.trades.filter((t) => t.id !== delTrade.dataset.deleteTrade);
+        const delId = delTrade.dataset.deleteTrade;
+        state.trades = state.trades.filter((t) => t.id !== delId);
+        state.deletedTradeIds = state.deletedTradeIds || [];
+        if (!state.deletedTradeIds.includes(delId)) state.deletedTradeIds.push(delId);
         persist();
         closeTradeDrawer();
         toast("Trade deleted");
@@ -1010,11 +1032,31 @@
           window.TJStorage.saveSyncConfig({ url, token, lastSyncedAt: null, pendingSync: false });
           updateSyncPill();
           try {
-            state = await window.TJStorage.pullFromSheet(state);
-            toast("Connected and synced from Google Sheet ✓");
+            const res = await window.TJStorage.pullFromSheet(state);
+            state = res.state;
+            toast(`Connected and synced ${state.trades.length} trade${state.trades.length === 1 ? "" : "s"} from Google Sheet ✓`);
             render();
           } catch (err) {
             toast("Sync error: " + err.message);
+          }
+          return;
+        }
+        if (act === "sync-gmail-now") {
+          const url = document.getElementById("sync-url").value.trim();
+          const token = document.getElementById("sync-token").value.trim();
+          if (!url || !token) { toast("Enter both Apps Script URL and passphrase first"); return; }
+          window.TJStorage.saveSyncConfig({ ...window.TJStorage.loadSyncConfig(), url, token });
+          toast("Checking Gmail for new broker fills…");
+          try {
+            const res = await window.TJStorage.pullFromSheet(state, { syncGmail: true });
+            state = res.state;
+            const g = res.gmailSummary;
+            toast(g
+              ? `Gmail synced ✓ (${g.newFills} new fill${g.newFills === 1 ? "" : "s"}, ${g.newTrades} paired trade${g.newTrades === 1 ? "" : "s"}, ${g.openFills} open)`
+              : "Gmail synced ✓");
+            render();
+          } catch (err) {
+            toast("Gmail sync error: " + err.message);
           }
           return;
         }
@@ -1420,6 +1462,25 @@
     }).catch(() => {});
   }
 
+  /* ---------- Auto-Sync on Startup ---------- */
+  async function autoSyncOnStartup() {
+    const cfg = window.TJStorage.loadSyncConfig();
+    if (!cfg.url || !cfg.token || !navigator.onLine) return;
+    try {
+      if (cfg.pendingSync) await window.TJStorage.pushToSheet(state);
+      const prevCount = state.trades.length;
+      const res = await window.TJStorage.pullFromSheet(state);
+      state = res.state;
+      render();
+      if (state.trades.length > prevCount) {
+        const diff = state.trades.length - prevCount;
+        toast(`Synced +${diff} new trade${diff === 1 ? "" : "s"} from Google Sheet ✓`);
+      }
+    } catch {
+      // Offline or transient network error — keep using local cache
+    }
+  }
+
   /* ---------- Bootstrap ---------- */
   window.TJApp = { updateSyncPill, render };
 
@@ -1428,4 +1489,5 @@
   registerServiceWorker();
   if (!location.hash) location.hash = "#dashboard";
   render();
+  autoSyncOnStartup();
 })();

@@ -397,7 +397,7 @@
     return merged;
   }
 
-  /* ---------- Optional Google Sheets Apps Script Sync ---------- */
+  /* ---------- Optional Google Sheets Apps Script Sync + Gmail Trigger ---------- */
   async function pushToSheet(state) {
     const cfg = loadSyncConfig();
     if (!cfg.url || !cfg.token) throw new Error("Google Sheet Sync is not configured.");
@@ -409,6 +409,7 @@
         action: "save",
         payload: {
           trades: state.trades,
+          deletedTradeIds: state.deletedTradeIds || [],
           journals: state.journals,
           playbooks: state.playbooks,
           notes: state.notes,
@@ -426,31 +427,33 @@
     return data;
   }
 
-  async function pullFromSheet(currentState) {
+  async function pullFromSheet(currentState, opts = {}) {
     const cfg = loadSyncConfig();
     if (!cfg.url || !cfg.token) throw new Error("Google Sheet Sync is not configured.");
     const sep = cfg.url.includes("?") ? "&" : "?";
-    const res = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}&action=load`);
+    const action = opts.syncGmail ? "sync_gmail" : "load";
+    const res = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}&action=${action}`);
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "Pull failed");
+    let nextState = currentState;
     if (data.payload) {
-      const merged = {
+      nextState = {
         ...currentState,
         trades: Array.isArray(data.payload.trades) ? data.payload.trades : currentState.trades,
+        deletedTradeIds: Array.isArray(data.payload.deletedTradeIds) ? data.payload.deletedTradeIds : (currentState.deletedTradeIds || []),
         journals: data.payload.journals || currentState.journals,
         playbooks: Array.isArray(data.payload.playbooks) && data.payload.playbooks.length ? data.payload.playbooks : currentState.playbooks,
-        notes: Array.isArray(data.payload.notes) ? data.payload.notes : currentState.notes,
+        notes: Array.isArray(data.payload.notes) && data.payload.notes.length ? data.payload.notes : currentState.notes,
         settings: data.payload.settings ? { ...currentState.settings, ...data.payload.settings } : currentState.settings,
         hasSampleData: false
       };
-      saveState(merged, { skipSync: true });
-      cfg.lastSyncedAt = new Date().toISOString();
-      cfg.pendingSync = false;
-      saveSyncConfig(cfg);
-      if (window.TJApp && window.TJApp.updateSyncPill) window.TJApp.updateSyncPill();
-      return merged;
+      saveState(nextState, { skipSync: true });
     }
-    return currentState;
+    cfg.lastSyncedAt = new Date().toISOString();
+    cfg.pendingSync = false;
+    saveSyncConfig(cfg);
+    if (window.TJApp && window.TJApp.updateSyncPill) window.TJApp.updateSyncPill();
+    return { state: nextState, gmailSummary: data.gmailSummary || null };
   }
 
   window.TJStorage = {

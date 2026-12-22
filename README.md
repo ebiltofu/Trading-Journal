@@ -34,11 +34,26 @@ A zero-dependency, offline-first trading journal for **Futures, Stocks & ETFs, a
 - **iPad / iPhone (Safari)**: Open your GitHub Pages URL, wait 2 seconds for **`Offline Ready ✓`**, then tap **Share → Add to Home Screen**.
 - **Desktop (Chrome / Edge)**: Click the install icon in the address bar.
 
-## Optional: Cross-Device Google Sheet Sync
+## Google Sheet + Automatic Gmail Trade Logging (WheelDesk Style)
 
-By default, all data stays 100% private in your browser (`localStorage` + `IndexedDB`). If you want to sync trades, journals, playbooks, and notes between iPad and Desktop (just like WheelDesk):
+Your dedicated Google Sheet lives in Google Drive under **`04_Projects/Trading_Journal/`**:
+- **Sheet**: [Trading Journal - Multi-Asset Tracker](https://docs.google.com/spreadsheets/d/1JvwjBQBttakPfYA9MdzNPdVkraokMULpUYs0BtflTjE/edit)
+- **Tabs**: `Dashboard` (live formulas), `Trades` (2-way synced round-trip trades), `EmailFills` (raw Gmail executions & open fills), and `JournalState` (full PWA sync payload).
 
-1. Create a new Google Sheet and open **Extensions → Apps Script**.
-2. Paste the contents of [`google-apps-script/Code.gs`](./google-apps-script/Code.gs) into `Code.gs` and set your own private `SYNC_TOKEN`.
-3. Click **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*) and copy the `/exec` URL.
-4. Open **Settings → Google Sheet Live Sync** in Trading Journal, paste the URL and passphrase, and click **Save & Pull from Sheet** (or **Push Local to Sheet**).
+### One-Time Setup (2 minutes)
+
+1. Open [Trading Journal - Multi-Asset Tracker](https://docs.google.com/spreadsheets/d/1JvwjBQBttakPfYA9MdzNPdVkraokMULpUYs0BtflTjE/edit) and click **Extensions → Apps Script**.
+2. Delete any starter code in `Code.gs` and paste the entire contents of [`google-apps-script/Code.gs`](./google-apps-script/Code.gs).
+3. Replace `SYNC_TOKEN` near the top with your own private passphrase (e.g. `"my-journal-2026-pass"`), then click **Save** (`Ctrl+S` / `Cmd+S`).
+4. **Enable Automatic 5-Min Gmail Sync**: In the Apps Script toolbar, select `setupAutomaticEmailSync` from the function dropdown and click **Run** → **Review permissions** → approve Gmail & Sheets access for your Google account.
+   - *(You can also trigger syncs anytime from the new **Trading Journal** menu inside the Google Sheet.)*
+5. **Deploy Web App for iPad & Desktop PWA Sync**: Click **Deploy → New deployment → Web app**:
+   - **Execute as**: `Me`
+   - **Who has access**: `Anyone` *(protected by your private `SYNC_TOKEN` passphrase)*
+   - Click **Deploy** and copy the `/exec` Web app URL.
+6. Open your live Trading Journal (`https://ebiltofu.github.io/Trading-Journal/`), go to **Settings → Google Sheet & Gmail Auto-Sync**, paste the `/exec` URL and passphrase, and click **Save & Pull from Sheet**.
+
+From then on:
+- Every 5 minutes, new **Robinhood** trade emails (single-leg options, multi-leg spreads like SPXW Credit Spreads, and stocks/ETFs) are parsed automatically, paired FIFO into completed trades, labeled `TradingJournal/Logged` in Gmail, and written to your Sheet.
+- Whenever you open the Trading Journal PWA on iPad or Desktop, it automatically pulls new Gmail-logged trades (and clicking the sidebar **`Sheet Synced ✓`** pill checks Gmail on demand!).
+
